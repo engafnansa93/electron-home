@@ -38,6 +38,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset
 @media(min-width:640px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding-top:34px}
  .lessons{grid-template-columns:1fr 1fr}}
 .tile{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:104px;background:#fff;border-radius:18px 15px 20px 14px;box-shadow:0 0 0 2px var(--pink);padding:11px 13px}
+.tile em,.box em{flex:none;font-style:normal;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--red);font-size:17px;font-weight:700;line-height:1;margin-inline-end:7px}.boxes{display:grid;gap:14px;margin-top:20px}.box{display:flex;align-items:center;gap:10px;min-height:92px;background:#fff;border-radius:22px 18px 24px 16px;box-shadow:0 0 0 2.5px var(--pink);padding:14px 16px}.box h2{flex:1;font-size:23px;line-height:1.35}.box em{width:42px;height:42px;font-size:24px;margin:0}
 .tile b{font-size:18px;line-height:1.35}
 .tile span{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 6px;font-size:14px;color:var(--mute)}
 .tile.soon{background:#fffaf0;box-shadow:0 0 0 2px #f6cdd4}
@@ -85,7 +86,9 @@ const LESSONS=[
  ['الرابطة التناسقية',[['المصطلح العلمي',1,'52'],['أكملي الفراغ',2,'52'],['اختاري الإجابة',3,'53'],['عللي',4,'53'],['ماذا تتوقعين؟',5,'53'],['أكملي الجدول',6,'53'],['الترتيبات النقطية',7,'54']]]]}];
 const Q=['إضافة','س1','س2','س3','س4','س5','س6','س7','س8','س9','س10'];
 /* section keys are fixed: ionic-1..7 stay the keys of الترتيب الإلكتروني although it has its own box (sk = key prefix, at = offset) */
-for(const L of LESSONS){L.all=[];for(const[g,s]of L.g)for(const x of s)L.all.push({key:(L.sk||L.k)+'-'+((L.at||0)+L.all.length+1),n:x[0],q:Q[x[1]],p:x[2],g})}
+/* no = the number shown before a section, gi = its box: a lesson with several headings opens on one box per heading (#covalent/1), and the sections are inside it */
+for(const L of LESSONS){L.all=[];L.g.forEach(([g,s],gi)=>s.forEach((x,j)=>L.all.push({key:(L.sk||L.k)+'-'+((L.at||0)+L.all.length+1),n:x[0],q:Q[x[1]],p:x[2],g,gi,no:j+1})))}
+const up=(L,s)=>L.g.length>1?[L.k+'/'+(s.gi+1),s.g]:[L.k,L.n];
 const app=document.getElementById('app'),NS='http://www.w3.org/2000/svg';
 let seen=[];try{seen=JSON.parse(localStorage.getItem('chem10-seen')||'[]')}catch(e){}
 const mark=k=>{if(!seen.includes(k)){seen.push(k);try{localStorage.setItem('chem10-seen',JSON.stringify(seen))}catch(e){}}};
@@ -111,8 +114,11 @@ const big=n=>n.replace(/ (\(.*\)|و.*)$/,'<small> $1</small>');
 function home(){app.innerHTML=`<div class="top"><div><h1>مراجعة كيمياء عاشر</h1><p class="sub">اختاري الدرس</p><img class="cute h" src="${HEART}" alt=""><img class="cute s1" src="${STAR}" alt=""><img class="cute s2" src="${STAR}" alt=""></div>${bear}</div>`+'<div class="lessons">'+LESSONS.map(L=>{const n=L.all.filter(s=>VIDEOS[s.key]).length;
  return`<a class="lesson" href="#${L.k}"><svg viewBox="0 0 360 160" data-d="${L.k}" aria-hidden="true"></svg><div><h2>${big(L.n)}</h2><p class="tag ${n?'on':''}">${n?'شوفي الفيديوهات':'قريباً'}</p></div></a>`}).join('')+'</div>'+foot();
  app.querySelectorAll('[data-d]').forEach(s=>draw(s,s.dataset.d))}
-const tile=s=>{const v=VIDEOS[s.key];return`<a class="tile ${v?'':'soon'} ${seen.includes(s.key)?'seen':''}" href="#${s.key}"><b>${s.n}</b><span><u>${s.q} · ص ${s.p}</u>${v?`<i class="play">${seen.includes(s.key)?heart:tri}</i>`:'<i>قريباً</i>'}</span></a>`};
-function lesson(L){let i=0;app.innerHTML=`<div class="bar"><a class="back" href="#home">${chev}كل الدروس</a></div><div class="sheet lhead"><h1>${big(L.n)}</h1><p style="font-weight:400">الأقسام بنفس ترتيب بنك الأسئلة</p>`+L.g.map(([g,s])=>`<section class="group">${g?`<h3>${g}</h3>`:''}<div class="tiles">${s.map(()=>tile(L.all[i++])).join('')}</div></section>`).join('')+'</div>'+foot()}
+const tile=s=>{const v=VIDEOS[s.key];return`<a class="tile ${v?'':'soon'} ${seen.includes(s.key)?'seen':''}" href="#${s.key}"><b><em>${s.no}</em>${s.n}</b><span><u>${s.q} · ص ${s.p}</u>${v?`<i class="play">${seen.includes(s.key)?heart:tri}</i>`:'<i>قريباً</i>'}</span></a>`};
+const head=(b,h,p,x)=>`<div class="bar"><a class="back" href="#${b[0]}">${chev}${b[1]}</a></div><div class="sheet lhead"><h1>${big(h)}</h1><p style="font-weight:400">${p}</p>${x}</div>`+foot();
+function lesson(L,gi){const one=L.g.length<2,home=['home','كل الدروس'];
+ if(one||gi>=0)app.innerHTML=head(one?home:[L.k,L.n],one?L.n:L.g[gi][0],'الأقسام بنفس ترتيب بنك الأسئلة','<section class="group"><div class="tiles">'+L.all.filter(s=>one||s.gi==gi).map(tile).join('')+'</div></section>');
+ else app.innerHTML=head(home,L.n,'اختاري الدرس','<div class="boxes">'+L.g.map(([g],i)=>{const n=L.all.some(s=>s.gi==i&&VIDEOS[s.key]);return`<a class="box" href="#${L.k}/${i+1}"><em>${i+1}</em><h2>${g}</h2><p class="tag ${n?'on':''}">${n?'شوفي الفيديوهات':'قريباً'}</p></a>`}).join('')+'</div>')}
 /* Full screen. Android and computers: the tap itself opens it (Fullscreen API) and the video starts.
    iPhone is kept out of that API and of autoplay, whatever it reports: the player stayed black there with playsinline=0 (27 Dec 2026). It plays inside the page (playsinline=1), and the tap opens .fill, which covers the whole page; YouTube's own button goes to the iPhone player.
    .fill is also the fallback elsewhere. The close strip stays outside the video, beside it when the phone is turned. */
@@ -141,12 +147,12 @@ function player(L,i,tap){const s=L.all[i],v=VIDEOS[s.key],nx=L.all[i+1],pv=L.all
   scr=`<iframe src="https://www.youtube.com/embed/${v.id}?rel=0&enablejsapi=1&playsinline=1${tap&&canFull()?'&autoplay=1':''}&start=${a}${v.end?'&end='+v.end:''}&origin=${encodeURIComponent(location.origin)}" title="${s.n}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><div class="cov">${bear}<b>${s.n}</b><span class="wait"></span><p>قاعد يفتح…</p><a class="btn main out" target="_blank" rel="noopener" href="${u}">افتحيه في يوتيوب</a></div><div class="buf" hidden><span><i class="wait"></i>قاعد يحمل…</span></div>`;
   yt=`<a class="btn yt" target="_blank" rel="noopener" href="${u}">ما اشتغل عندج؟ افتحيه في يوتيوب</a>`}
  if(v)mark(s.key);
- const tall=v&&v.shape!='wide',hd=`<h1>${s.n}</h1><p style="font-weight:400">${s.g&&s.g!=L.n?s.g+' · ':''}بنك الأسئلة ${s.q} · ص ${s.p}</p>`,sc=`<div class="screen">${v?'<button class="shut" type="button">✕ <span>تصغير</span></button>':''}${scr}</div>`,
+ const tall=v&&v.shape!='wide',hd=`<h1>${s.no}. ${s.n}</h1><p style="font-weight:400">${s.g&&s.g!=L.n?s.g+' · ':''}بنك الأسئلة ${s.q} · ص ${s.p}</p>`,sc=`<div class="screen">${v?'<button class="shut" type="button">✕ <span>تصغير</span></button>':''}${scr}</div>`,
   nv=`${v?`<button class="btn main fs" type="button">${corners}ملء الشاشة</button>`:''}${yt}<div class="nav">${pv?`<a class="btn" href="#${pv.key}">السابق</a>`:'<span></span>'}${nx?`<a class="btn ${v?'':'main'}" href="#${nx.key}">التالي: ${nx.n}</a>`:`<a class="btn main" href="#home">باقي الدروس</a>`}</div>`;
  app.className=tall?'full':'';
- app.innerHTML=`<a class="back" href="#${L.k}">${chev}${L.n}</a>`+(tall?`<div class="sheet lhead tall">${sc}<div class="txt">${hd}${nv}</div></div>`:`<div class="sheet lhead">${hd}${sc}${nv}</div>`)+foot();watch()}
+ const[bk,bn]=up(L,s);app.innerHTML=`<a class="back" href="#${bk}">${chev}${bn}</a>`+(tall?`<div class="sheet lhead tall">${sc}<div class="txt">${hd}${nv}</div></div>`:`<div class="sheet lhead">${hd}${sc}${nv}</div>`)+foot();watch()}
 let shown=null;
-function go(tap){const h=shown=location.hash.slice(1),L=LESSONS.find(l=>h==l.k||l.all.some(s=>s.key==h)),i=L?L.all.findIndex(s=>s.key==h):-1;L?i<0?lesson(L):player(L,i,tap):home();if(!i&&i!==0||i<0)app.className='';scrollTo(0,0)}
+function go(tap){const h=shown=location.hash.slice(1),[lk,g]=h.split('/'),L=LESSONS.find(l=>lk==l.k||l.all.some(s=>s.key==h)),i=L?L.all.findIndex(s=>s.key==h):-1;L?i<0?lesson(L,g>=1&&g<=L.g.length?g-1:-1):player(L,i,tap):home();if(!i&&i!==0||i<0)app.className='';scrollTo(0,0)}
 app.addEventListener('click',e=>{if(e.target.closest('.shut'))return small();if(e.target.closest('.fs'))return full();
  const a=e.target.closest('a[href^="#"]'),k=a&&a.getAttribute('href').slice(1);if(!k||!VIDEOS[k]||e.ctrlKey||e.metaKey)return;
  e.preventDefault();location.hash=k;go(true);full();const m=app.querySelector('.screen video');if(m)m.play().catch(()=>{})});
